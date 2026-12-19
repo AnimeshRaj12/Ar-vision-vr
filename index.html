@@ -198,7 +198,7 @@ body.vr-mode #toast{top:8px}
       <button type="button" class="modechoice active" id="normalChoice" data-mode="normal">◻ Normal mode<span>Single screen · hand tracking</span></button>
       <button type="button" class="modechoice" id="vrChoice" data-mode="vr">◉ VR mode<span>Side-by-side 3D · phone VR viewer</span></button>
     </div>
-    <p class="vrnote">VR mode is designed for a phone headset with two lenses. Without lenses, choose Normal mode. The phone's single rear camera gives a 2D passthrough background; virtual screens get the stereo 3D effect.</p>
+    <p class="vrnote">VR mode uses your phone's motion sensors as a 360° head tracker when it is inside a two-lens phone VR viewer. Turn your head with the phone inside the viewer to look around the full 360° scene. The rear-camera passthrough remains 2D; virtual screens and 3D objects are stereo.</p>
     <button id="go">Start AR Vision</button>
     <div id="st"></div>
   </div>
@@ -284,17 +284,42 @@ function resize(){
 addEventListener('resize', () => { resize(); resizeVREyes(); }); resize();
 const focal = () => (H / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 
-/* ---------- phone motion -> camera direction ---------- */
-let ori = null, motionOK = false;
-const qT = new THREE.Quaternion(), qz = new THREE.Quaternion(), E = new THREE.Euler();
+/* ---------- phone-in-headset motion -> 360 degree head tracking ----------
+   In a phone VR viewer, the phone is the head tracker. Rotate the headset
+   to look around the virtual room. Prefer the absolute Android compass event,
+   but always fall back to the regular deviceorientation event if needed. */
+let ori = null, motionOK = false, motionSeen = false, absoluteSeen = false;
+let motionZero = null, lastMotionAt = 0;
+const qT = new THREE.Quaternion(), qRaw = new THREE.Quaternion(), qz = new THREE.Quaternion(), E = new THREE.Euler();
 const q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), Z = new THREE.Vector3(0, 0, 1);
-addEventListener('deviceorientation', e => { if (e.alpha != null) ori = e; });
+function acceptOrientation(e, isAbsolute = false){
+  if (!e || e.alpha == null || e.beta == null || e.gamma == null) return;
+  if (isAbsolute) absoluteSeen = true;
+  // Once Android supplies compass-backed absolute data, don't let the
+  // lower-priority relative event overwrite it.
+  if (!isAbsolute && absoluteSeen) return;
+  ori = {alpha:e.alpha, beta:e.beta, gamma:e.gamma};
+  motionSeen = true; lastMotionAt = performance.now();
+}
+addEventListener('deviceorientationabsolute', e => acceptOrientation(e, true), true);
+addEventListener('deviceorientation', e => acceptOrientation(e, false), true);
+function recalibrateMotion(){
+  if (!ori) { toast('Move the phone once to activate motion tracking, then tap Recenter.'); return; }
+  const d = Math.PI / 180, so = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * d;
+  E.set(ori.beta * d, ori.alpha * d, -ori.gamma * d, 'YXZ');
+  qRaw.setFromEuler(E); qRaw.multiply(q1); qRaw.multiply(qz.setFromAxisAngle(Z, -so));
+  motionZero = camera.quaternion.clone().multiply(qRaw.clone().invert());
+  toast('View recentered. Turn your headset to look around 360°.');
+}
 function updCam(){
   if (ori){
     const d = Math.PI / 180, so = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * d;
     E.set(ori.beta * d, ori.alpha * d, -ori.gamma * d, 'YXZ');
-    qT.setFromEuler(E); qT.multiply(q1); qT.multiply(qz.setFromAxisAngle(Z, -so));
-    if (camera.quaternion.angleTo(qT) > 0.004) camera.quaternion.slerp(qT, 0.4);
+    qRaw.setFromEuler(E); qRaw.multiply(q1); qRaw.multiply(qz.setFromAxisAngle(Z, -so));
+    // Preserve the view direction at startup, then apply all head rotations.
+    if (!motionZero) motionZero = camera.quaternion.clone().multiply(qRaw.clone().invert());
+    qT.copy(motionZero).multiply(qRaw);
+    if (camera.quaternion.angleTo(qT) > 0.001) camera.quaternion.slerp(qT, 0.32);
   }
   camera.updateMatrixWorld();
 }
@@ -1165,7 +1190,7 @@ $('#go').addEventListener('click', async () => {
   try {
     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === 'function')
       motionOK = (await DeviceOrientationEvent.requestPermission()) === 'granted';
-    else motionOK = 'DeviceOrientationEvent' in window;
+    else motionOK = ('DeviceOrientationEvent' in window) || ('ondeviceorientationabsolute' in window);
   } catch { motionOK = false; }
   try {
     st('Opening camera…');
@@ -1181,7 +1206,8 @@ $('#go').addEventListener('click', async () => {
   layout(); setViewMode(selectedViewMode); requestAnimationFrame(loop);
   addEventListener('pagehide', saveLayout); document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayout(); });
   setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); }, 450);
-  if (!motionOK) toast('Motion is off, so things will not stay put');
+  if (!motionOK) toast('Motion access is off. Allow Chrome motion/sensor access for 360° head tracking.');
+  else setTimeout(() => { if (!motionSeen) toast('No motion sensor data yet. In Android Settings, allow Chrome sensor access if prompted, then reload and tap Start again.'); }, 1800);
 });
 }
 </script>
