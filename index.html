@@ -107,11 +107,13 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 
 <style id="sk-fullscreen-style">
-#skFullscreenBtn{position:fixed;z-index:99999;right:12px;top:calc(env(safe-area-inset-top) + 12px);min-height:42px;padding:0 14px;border-radius:22px;background:rgba(12,18,28,.82);color:#fff;border:1px solid rgba(94,224,255,.65);font:600 14px system-ui;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#skFullscreenBtn{display:block!important;visibility:visible!important;opacity:1!important;position:fixed;z-index:2147483647;right:12px;top:calc(env(safe-area-inset-top) + 12px);min-height:42px;padding:0 14px;border-radius:22px;background:rgba(12,18,28,.92);color:#fff;border:1px solid rgba(94,224,255,.75);font:600 14px system-ui;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:manipulation;pointer-events:auto}
 #skFullscreenBtn:focus{outline:2px solid #5ee0ff;outline-offset:2px}
 </style>
 </head>
 <body>
+<button id="skFullscreenBtn" type="button" aria-label="Enter fullscreen" style="position:fixed!important;display:block!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;top:calc(env(safe-area-inset-top, 0px) + 10px)!important;right:12px!important;min-height:44px!important;padding:0 14px!important;border-radius:24px!important;background:#07131f!important;color:#ffffff!important;border:2px solid #5ee0ff!important;font:600 14px system-ui!important;box-shadow:0 3px 14px #0008!important;pointer-events:auto!important;">⛶ Fullscreen</button>
+
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="env"></canvas>
 <canvas id="gl"></canvas>
@@ -1075,6 +1077,54 @@ $('#go').addEventListener('click', async () => {
   setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); }, 450);
   if (!motionOK) toast('Motion is off, so things will not stay put');
 });
+}
+</script>
+
+<script>
+(() => {
+  const btn = document.getElementById('skFullscreenBtn');
+  if (!btn) return;
+  const supported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  if (!supported) {
+    btn.textContent = 'Fullscreen unavailable';
+    btn.disabled = true;
+    btn.title = 'This browser does not support the Fullscreen API';
+    return;
+  }
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const refresh = () => {
+    const active = isFull();
+    btn.textContent = active ? '⤢ Exit fullscreen' : '⛶ Fullscreen';
+    btn.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Enter fullscreen');
+  };
+  btn.addEventListener('click', async () => {
+    try {
+      if (isFull()) {
+        if (document.exitFullscreen) await document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else {
+        const root = document.documentElement;
+        if (root.requestFullscreen) await root.requestFullscreen({navigationUI: 'hide'});
+        else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+      }
+    } catch (e) {
+      btn.textContent = 'Use Chrome menu';
+      setTimeout(refresh, 1800);
+    }
+    refresh();
+  });
+  document.addEventListener('fullscreenchange', refresh);
+  document.addEventListener('webkitfullscreenchange', refresh);
+  refresh();
+})();
+
+// Register the service worker so Chrome can offer PWA installation.
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', {scope: './'}).catch(err => {
+      console.warn('SK Vision service worker registration failed:', err);
+    });
+  });
 }
 </script>
 </body>
