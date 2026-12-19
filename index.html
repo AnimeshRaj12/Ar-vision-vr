@@ -3,13 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#05080d">
-<meta name="application-name" content="SK Vision">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>SK Vision</title>
 <style>
 /* VOICE: playful tech demo, Quest-like calm glass
@@ -108,6 +105,11 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 #st{margin-top:14px;font-size:15px;color:#9fe9ff;min-height:22px}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+
+<style id="sk-fullscreen-style">
+#skFullscreenBtn{position:fixed;z-index:99999;right:12px;top:calc(env(safe-area-inset-top) + 12px);min-height:42px;padding:0 14px;border-radius:22px;background:rgba(12,18,28,.82);color:#fff;border:1px solid rgba(94,224,255,.65);font:600 14px system-ui;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#skFullscreenBtn:focus{outline:2px solid #5ee0ff;outline-offset:2px}
+</style>
 </head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
@@ -135,8 +137,8 @@ button.sel{border-color:var(--acc);color:var(--acc)}
   <div id="menu" hidden>
     <h3>Play</h3>
     <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
-    <h3>Display</h3>
-    <div class="row"><button data-act="fullscreen" id="fullBtn">⛶ Fullscreen</button><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button></div>
+    <h3>World</h3>
+    <div class="row"><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button></div>
     <h3>PS5 cast</h3>
     <div class="row"><input id="castCode" placeholder="4-digit code from Mac" inputmode="numeric" maxlength="4" autocomplete="off"><button data-act="castGo">Connect</button></div>
     <h3>Browser</h3>
@@ -159,9 +161,9 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 <div id="start">
   <div class="card">
     <h1>SK <span>Vision</span></h1>
-    <p>Your phone as a mini mixed-reality headset. Camera passthrough, hand tracking, floating screens, 3D objects and games, all in the browser.</p>
+    <p>Your iPhone as a mini mixed-reality headset. Camera passthrough, hand tracking, floating screens, 3D objects and games, all in the browser.</p>
     <ul>
-      <li>Open this app in Chrome and allow camera, motion and location (for weather)</li>
+      <li>Open this in Safari and allow camera, motion and location (for weather)</li>
       <li>Hold the phone in one hand, keep your other hand in front of the back camera</li>
       <li>Good light makes hand tracking much better</li>
     </ul>
@@ -637,15 +639,6 @@ let toastT;
 function toast(t){ const el = $('#toast'); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => el.style.opacity = 0, 2200); }
 const acts = {
   menu: () => toggleMenu(), close: () => toggleMenu(false),
-  fullscreen: async e => {
-    try {
-      if (!document.fullscreenElement) {
-        const root = document.documentElement;
-        if (root.requestFullscreen) await root.requestFullscreen();
-        else { toast('Fullscreen is unavailable in this browser. Install SK Vision as an app for a cleaner full-screen view.'); return; }
-      } else if (document.exitFullscreen) await document.exitFullscreen();
-    } catch { toast('Fullscreen was blocked. Try opening SK Vision from its installed app icon.'); }
-  },
   play: () => ytCmd(ytState === 1 ? 'pauseVideo' : 'playVideo'),
   back: () => ytCmd('seekTo', [Math.max(0, ytTime - 10), true]),
   fwd: () => ytCmd('seekTo', [ytTime + 10, true]),
@@ -712,7 +705,6 @@ function run(b){
   if (inRing) hideRing();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) run(b); });
-document.addEventListener('fullscreenchange', () => { const b = document.querySelector('#fullBtn'); if (b) b.textContent = document.fullscreenElement ? '⤢ Exit fullscreen' : '⛶ Fullscreen'; });
 
 /* ---------- grabbing screens and objects ---------- */
 function inQuad(x, y, qd){
@@ -1072,7 +1064,7 @@ $('#go').addEventListener('click', async () => {
     const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
     cam.srcObject = s; await cam.play();
   } catch {
-    st('Camera blocked. Open this app in Chrome and allow camera access.'); $('#go').disabled = false; return;
+    st('Camera blocked. Open this link in Safari and allow camera access.'); $('#go').disabled = false; return;
   }
   st('Loading hand tracking (about 8 MB)…');
   try { await loadHands(st); } catch { toast('Hand tracking failed to load. Finger taps still work'); }
@@ -1083,12 +1075,6 @@ $('#go').addEventListener('click', async () => {
   setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); }, 450);
   if (!motionOK) toast('Motion is off, so things will not stay put');
 });
-}
-</script>
-<script>
-// Register the lightweight PWA service worker. Camera and live 3D features still need internet.
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 </script>
 </body>
