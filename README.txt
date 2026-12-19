@@ -1,9 +1,16 @@
-SK VISION - VISIBLE FULLSCREEN BUTTON FIX
+AR VISION — NORMAL + PHONE VR
 
-Upload ALL files in this ZIP to the ROOT of your GitHub repository and replace existing files. Keep these files together: index.html, manifest.json, sw.js, icon-192.png, icon-512.png.
+Upload ALL files in this folder to the ROOT of your GitHub repository.
+Keep these files at the same level: index.html, manifest.json, sw.js,
+icon-192.png, icon-512.png.
 
-This build places the Fullscreen button immediately after the BODY starts, above all app layers, and forces a new service-worker cache version.
+The start screen lets you choose Normal mode or VR mode.
+The Fullscreen button is at the top-right. Tap it to ENTER fullscreen.
+There is no in-app Exit Fullscreen button; the control hides after fullscreen
+starts. Use the phone/browser system controls if you need to leave fullscreen.
 
-After committing, wait for GitHub Pages deployment. On Android Chrome, open the site, refresh it, and if an old version remains, open Chrome Settings > Site settings > All sites > animeshraj12.github.io > Clear & reset, then reopen the page.
+VR mode is side-by-side stereo for a phone VR viewer with two lenses.
+A single phone camera gives a duplicated 2D passthrough background; virtual
+screens and 3D objects are rendered for stereo viewing.
 
-Fullscreen API support varies by browser. If unsupported, the button will say so; Chrome's own UI may still need to be hidden using the installed-app display mode.
+Open the HTTPS GitHub Pages site in Chrome and allow camera permission.

@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#05080d">
+
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<title>SK Vision</title>
+<meta name="theme-color" content="#05080d">
+<meta name="application-name" content="AR Vision">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>AR Vision</title>
 <style>
 /* VOICE: playful tech demo, Quest-like calm glass
    IDEA: a mixed-reality headset home screen living in your room
@@ -95,7 +98,9 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 .sw.sel{border-color:#fff}
 #score{font:700 22px/54px inherit;padding:0 10px}
 #toast{position:absolute;left:50%;top:130px;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:10px 16px;border-radius:14px;font-size:15px;opacity:0;transition:opacity .3s;width:max-content;max-width:88vw;text-align:center}
-#start{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 80% at 50% 0%,#12324a 0%,#05070c 60%)}
+#fullscreenBtn{position:fixed;z-index:30;top:max(12px,env(safe-area-inset-top));right:14px;min-height:46px;padding:0 18px;border:2px solid var(--acc);border-radius:28px;background:rgba(5,10,18,.78);color:#fff;font-weight:700;font-size:15px;backdrop-filter:blur(12px)}
+:fullscreen #fullscreenBtn{display:none}
+#start{position:fixed;inset:0;z-index:9;display:grid;place-items:center;padding:24px;overflow-y:auto;background:radial-gradient(120% 80% at 50% 0%,#12324a 0%,#05070c 60%)}
 #start .card{max-width:440px;text-align:left}
 #start h1{font-size:46px;line-height:1.02;margin:0 0 12px;letter-spacing:-.02em}
 #start h1 span{color:var(--acc)}
@@ -103,18 +108,38 @@ button.sel{border-color:var(--acc);color:var(--acc)}
 #start ul{margin:0 0 22px;padding-left:20px;color:#c3cce0}
 #go{width:100%;min-height:58px;font-size:19px;background:var(--acc);color:#001018;border:0}
 #st{margin-top:14px;font-size:15px;color:#9fe9ff;min-height:22px}
+
+.modepick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 10px}
+.modechoice{min-height:76px;padding:10px 12px;border-radius:18px;text-align:left;font-size:16px;line-height:1.2}
+.modechoice span{display:block;font-size:12px;font-weight:500;color:#b9c6d9;margin-top:7px}
+.modechoice.active{border:2px solid var(--acc);background:rgba(94,224,255,.16);color:#fff}
+.vrnote{font-size:12px!important;color:#9eabc0!important;margin:8px 0 12px!important}
+#vr-bg{display:none;position:fixed;inset:0;z-index:1;grid-template-columns:1fr 1fr;gap:2px;background:#000;overflow:hidden}
+#vr-bg video{width:100%;height:100%;object-fit:cover;min-width:0}
+.vr-eye{display:none;position:fixed;top:0;bottom:0;width:50%;overflow:hidden;z-index:2;pointer-events:auto}
+#vr-left{left:0}#vr-right{right:0}
+.vr-eye>div{pointer-events:auto}
+body.vr-mode #cam{display:none}
+body.vr-mode #vr-bg,body.vr-mode .vr-eye{display:block}
+body.vr-mode #vr-bg{display:grid}
+body.vr-mode #world{display:none}
+body.vr-mode #gl{z-index:3}
+body.vr-mode #hands{opacity:.15}
+body.vr-mode #chip{display:none}
+body.vr-mode #menuBtn{bottom:12px;right:50%;transform:translateX(50%);min-height:44px;font-size:15px}
+body.vr-mode #shotBtn,body.vr-mode #sndBtn{display:none}
+body.vr-mode #menu{left:8px;right:8px;bottom:66px;max-height:70vh}
+body.vr-mode .tbar{left:6px;right:6px;top:8px;max-width:none}
+body.vr-mode #toast{top:8px}
+
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-
-<style id="sk-fullscreen-style">
-#skFullscreenBtn{display:block!important;visibility:visible!important;opacity:1!important;position:fixed;z-index:2147483647;right:12px;top:calc(env(safe-area-inset-top) + 12px);min-height:42px;padding:0 14px;border-radius:22px;background:rgba(12,18,28,.92);color:#fff;border:1px solid rgba(94,224,255,.75);font:600 14px system-ui;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);touch-action:manipulation;pointer-events:auto}
-#skFullscreenBtn:focus{outline:2px solid #5ee0ff;outline-offset:2px}
-</style>
 </head>
 <body>
-<button id="skFullscreenBtn" type="button" aria-label="Enter fullscreen" style="position:fixed!important;display:block!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;top:calc(env(safe-area-inset-top, 0px) + 10px)!important;right:12px!important;min-height:44px!important;padding:0 14px!important;border-radius:24px!important;background:#07131f!important;color:#ffffff!important;border:2px solid #5ee0ff!important;font:600 14px system-ui!important;box-shadow:0 3px 14px #0008!important;pointer-events:auto!important;">⛶ Fullscreen</button>
-
+<button id="fullscreenBtn" type="button" aria-label="Enter fullscreen">⛶ Fullscreen</button>
 <video id="cam" playsinline muted autoplay></video>
+<div id="vr-bg" aria-hidden="true"><video id="vrCamL" playsinline muted autoplay></video><video id="vrCamR" playsinline muted autoplay></video></div>
+<div id="vr-left" class="vr-eye" aria-hidden="true"></div><div id="vr-right" class="vr-eye" aria-hidden="true"></div>
 <canvas id="env"></canvas>
 <canvas id="gl"></canvas>
 <div id="world"></div>
@@ -139,8 +164,8 @@ button.sel{border-color:var(--acc);color:var(--acc)}
   <div id="menu" hidden>
     <h3>Play</h3>
     <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
-    <h3>World</h3>
-    <div class="row"><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button></div>
+    <h3>Display</h3>
+    <div class="row"><button data-act="vrToggle" id="vrToggle">VR mode</button><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button></div>
     <h3>PS5 cast</h3>
     <div class="row"><input id="castCode" placeholder="4-digit code from Mac" inputmode="numeric" maxlength="4" autocomplete="off"><button data-act="castGo">Connect</button></div>
     <h3>Browser</h3>
@@ -156,20 +181,25 @@ button.sel{border-color:var(--acc);color:var(--acc)}
   <button id="menuBtn" data-act="menu">Menu</button>
   <button id="shotBtn" class="hudb" data-act="snap" style="left:14px">📸</button>
   <button id="sndBtn" class="hudb" data-act="sound" style="left:88px">🔊</button>
-  <div id="shot" hidden><img id="shotImg" alt="SK Vision snapshot"><p>Long-press the picture to save it to Photos</p>
+  <div id="shot" hidden><img id="shotImg" alt="AR Vision snapshot"><p>Long-press the picture to save it to Photos</p>
     <div class="row" style="justify-content:center"><button id="shareB">Share</button><button data-act="shotClose">Close</button></div></div>
 </div>
 
 <div id="start">
   <div class="card">
-    <h1>SK <span>Vision</span></h1>
-    <p>Your iPhone as a mini mixed-reality headset. Camera passthrough, hand tracking, floating screens, 3D objects and games, all in the browser.</p>
+    <h1>AR <span>Vision</span></h1>
+    <p>Your phone as a mini mixed-reality headset. Camera passthrough, hand tracking, floating screens, 3D objects and games, all in the browser.</p>
     <ul>
-      <li>Open this in Safari and allow camera, motion and location (for weather)</li>
+      <li>Open AR Vision in Chrome and allow camera and motion permissions</li>
       <li>Hold the phone in one hand, keep your other hand in front of the back camera</li>
       <li>Good light makes hand tracking much better</li>
     </ul>
-    <button id="go">Start</button>
+    <div class="modepick" role="group" aria-label="Choose viewing mode">
+      <button type="button" class="modechoice active" id="normalChoice" data-mode="normal">◻ Normal mode<span>Single screen · hand tracking</span></button>
+      <button type="button" class="modechoice" id="vrChoice" data-mode="vr">◉ VR mode<span>Side-by-side 3D · phone VR viewer</span></button>
+    </div>
+    <p class="vrnote">VR mode is designed for a phone headset with two lenses. Without lenses, choose Normal mode. The phone's single rear camera gives a 2D passthrough background; virtual screens get the stereo 3D effect.</p>
+    <button id="go">Start AR Vision</button>
     <div id="st"></div>
   </div>
 </div>
@@ -179,6 +209,18 @@ import * as THREE from 'three';
 import {CSS3DRenderer, CSS3DObject} from 'three/addons/renderers/CSS3DRenderer.js';
 {
 const $ = s => document.querySelector(s);
+const fullscreenBtn = $('#fullscreenBtn');
+fullscreenBtn.addEventListener('click', async () => {
+  try {
+    const target = document.documentElement;
+    if (target.requestFullscreen) await target.requestFullscreen();
+    else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
+    else { toast('Fullscreen is not supported by this browser. Try Chrome.'); return; }
+    fullscreenBtn.hidden = true;
+    try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch {}
+  } catch { toast('Tap Fullscreen again, or open the page directly in Chrome.'); }
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fullscreenBtn.hidden = false; });
 const cam = $('#cam'), env = $('#env'), hc = $('#hands'), fxc = $('#fx');
 const hx = hc.getContext('2d'), ex = env.getContext('2d'), fx = fxc.getContext('2d');
 let W = innerWidth, H = innerHeight;
@@ -190,6 +232,45 @@ const camera = new THREE.PerspectiveCamera(66, W / H, 1, 20000);
 const scene = new THREE.Scene(), glScene = new THREE.Scene();
 const css = new CSS3DRenderer(); $('#world').appendChild(css.domElement);
 const gl = new THREE.WebGLRenderer({canvas: $('#gl'), alpha: true, antialias: true});
+const stereo = new THREE.StereoCamera(); stereo.eyeSep = 32;
+let vrMode = false, vrCssL = null, vrCssR = null, vrSceneL = null, vrSceneR = null;
+const vrCamL = $('#vrCamL'), vrCamR = $('#vrCamR');
+function buildVREyes(){
+  if (vrCssL) return;
+  vrSceneL = new THREE.Scene(); vrSceneR = new THREE.Scene();
+  vrCssL = new CSS3DRenderer(); vrCssR = new CSS3DRenderer();
+  $('#vr-left').appendChild(vrCssL.domElement); $('#vr-right').appendChild(vrCssR.domElement);
+  for (const o of panels){
+    const elL = o.element.cloneNode(true), elR = o.element.cloneNode(true);
+    const l = new CSS3DObject(elL), r = new CSS3DObject(elR);
+    l.userData.source = o; r.userData.source = o; elL._obj = o; elR._obj = o;
+    vrSceneL.add(l); vrSceneR.add(r); o.userData.vrL = l; o.userData.vrR = r;
+  }
+  resizeVREyes(); syncVREyes();
+}
+function resizeVREyes(){ if (!vrCssL) return; vrCssL.setSize(Math.max(1,innerWidth/2),innerHeight); vrCssR.setSize(Math.max(1,innerWidth/2),innerHeight); }
+function syncTree(src,dst){
+  if (!src || !dst || src.nodeType !== dst.nodeType) return;
+  if (src.nodeType === 3){ if (dst.nodeValue !== src.nodeValue) dst.nodeValue = src.nodeValue; return; }
+  if (src.nodeType !== 1) return;
+  if (src.tagName === 'IFRAME' && src.getAttribute('src') !== dst.getAttribute('src')) dst.setAttribute('src',src.getAttribute('src') || '');
+  if (src.tagName === 'INPUT' && dst.value !== src.value) dst.value = src.value;
+  if (src.tagName === 'BUTTON' && src.className !== dst.className) dst.className = src.className;
+  const a=src.childNodes,b=dst.childNodes; for(let i=0;i<Math.min(a.length,b.length);i++) syncTree(a[i],b[i]);
+}
+function syncVREyes(){
+  if (!vrCssL) return;
+  for(const o of panels){ for(const [key,eye] of [['vrL',vrSceneL],['vrR',vrSceneR]]){
+    const c=o.userData[key]; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.visible=o.visible; c.element.hidden=o.element.hidden;
+    syncTree(o.element,c.element);
+  }}
+}
+function setViewMode(mode){
+  vrMode = mode === 'vr'; document.body.classList.toggle('vr-mode',vrMode); const vt=$('#vrToggle'); if(vt) vt.textContent=vrMode?'Switch to Normal':'Switch to VR';
+  if(vrMode){ buildVREyes(); if(cam.srcObject){vrCamL.srcObject=cam.srcObject;vrCamR.srcObject=cam.srcObject;vrCamL.play().catch(()=>{});vrCamR.play().catch(()=>{});} syncVREyes(); toast('VR mode: place phone in a two-lens viewer. Pinch and hold screens to move them.'); }
+  else { vrCamL.pause();vrCamR.pause();vrCamL.srcObject=null;vrCamR.srcObject=null; toast('Normal mode'); }
+}
+
 gl.setPixelRatio(DPR); gl.setClearColor(0x000000, 0);
 glScene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(800, 1600, 900); glScene.add(sun);
@@ -200,7 +281,7 @@ function resize(){
   for (const c of [hc, env, fxc]){ c.width = W * DPR; c.height = H * DPR; }
   for (const x of [hx, ex, fx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', () => { resize(); resizeVREyes(); }); resize();
 const focal = () => (H / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 
 /* ---------- phone motion -> camera direction ---------- */
@@ -247,8 +328,8 @@ const info = makePanel(`
   <p><b>Open palm, hold still</b> for the menu</p>`, 400, 'info');
 const web = makePanel(`
   <div class="wbar"><button data-act="wBack">Back</button><button data-act="wReload">Reload</button>
-    <a class="btn wOpen" target="_blank" rel="noopener">Open in Safari</a><button data-act="flat" data-p="web">👆 Touch</button><button data-act="wClose">Close</button></div>
-  <div class="wbox"><iframe class="wf" referrerpolicy="no-referrer"></iframe><div class="wtip">Blank page? That site blocks being opened inside other apps. Tap "Open in Safari".</div></div>
+    <a class="btn wOpen" target="_blank" rel="noopener">Open in Chrome</a><button data-act="flat" data-p="web">👆 Touch</button><button data-act="wClose">Close</button></div>
+  <div class="wbox"><iframe class="wf" referrerpolicy="no-referrer"></iframe><div class="wtip">Some websites block embedded viewing. Use Open in Chrome to open them in Chrome.</div></div>
   <div class="wlinks">${[['Wikipedia','https://en.m.wikipedia.org/wiki/Virtual_reality'],['Maps','https://maps.google.com/maps?q=Coimbatore&output=embed'],['OpenStreetMap','https://www.openstreetmap.org/export/embed.html?bbox=76.90,10.98,77.02,11.06&layer=mapnik'],['Hacker News','https://news.ycombinator.com/'],['Example','https://example.com/']]
     .map(([n, u]) => `<button data-act="wGo" data-u="${u}">${n}</button>`).join('')}</div>`, 720, 'webp', 1300);
 web.element.hidden = true;
@@ -355,7 +436,7 @@ const webHist = [];
 function openWeb(u, push = true){
   if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://en.m.wikipedia.org/w/index.php?search=' + encodeURIComponent(u);
   if (push) webHist.push(u);
-  q(web, '.wf').src = u; q(web, '.wOpen').href = u; toast('Loading… if it stays blank, tap Open in Safari');
+  q(web, '.wf').src = u; q(web, '.wOpen').href = u; toast('Loading… if it stays blank, tap Open in Chrome');
   if (web.element.hidden) front(web);
 }
 const clock = makePanel(`<div class="clk"><b class="t">--:--</b><span class="d"></span></div>`, 330, 'clockp');
@@ -646,6 +727,7 @@ const acts = {
   fwd: () => ytCmd('seekTo', [ytTime + 10, true]),
   mute: () => { ytCmd(muted ? 'unMute' : 'mute'); muted = !muted; syncBtns(); if (!muted) toast('Silent? Tap the Unmute button on the video itself once with your finger'); },
   closer: () => resizeP(vid, 0.82), farther: () => resizeP(vid, 1.22),
+  vrToggle: () => setViewMode(vrMode ? 'normal' : 'vr'),
   room: () => setWorld('room'), space: () => setWorld('space'),
   wGo: e => { openWeb(e.dataset.u); },
   wOpenUrl: () => { const v = $('#wurl').value.trim(); if (!v) return toast('Type a website or a search'); openWeb(v); toggleMenu(false); },
@@ -661,7 +743,7 @@ const acts = {
   maps: () => { openWeb('https://maps.google.com/maps?q=Coimbatore&output=embed'); front(web); },
   kb: () => front(kb, -.12), wxHere: () => { front(wx); $('#bWx').textContent = 'Hide weather'; },
   worldT: () => setWorld(world === 'room' ? 'space' : 'room'),
-  ext: e => { const w = window.open(e.dataset.u, '_blank'); if (!w) toast('Tap that icon with your finger to open it (it leaves SK Vision)'); },
+  ext: e => { const w = window.open(e.dataset.u, '_blank'); if (!w) toast('Tap that icon with your finger to open it (it leaves AR Vision)'); },
   key: e => { kText += e.dataset.k; kShow(); }, bksp: () => { kText = kText.slice(0, -1); kShow(); },
   kClear: () => { kText = ''; kShow(); }, kClose: () => { kb.element.hidden = true; },
   kGo: () => { if (!kText.trim()) return toast('Type something first'); openWeb(kText.trim()); front(web); },
@@ -695,7 +777,7 @@ const acts = {
   clearObj: () => { objects.forEach(o => glScene.remove(o)); objects.length = 0; },
   col: e => { penColor = e.dataset.c; document.querySelectorAll('.sw').forEach(b => b.classList.toggle('sel', b === e)); },
   pBig: e => resizeP(e.closest('.panel')._obj, 0.85), pSmall: e => resizeP(e.closest('.panel')._obj, 1.18),
-  keepDraw: e => { keepDraw = !keepDraw; try { localStorage.setItem('skv-keepdraw', keepDraw ? '1' : ''); } catch {} e.textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off'); },
+  keepDraw: e => { keepDraw = !keepDraw; try { localStorage.setItem('arv-keepdraw', keepDraw ? '1' : ''); } catch {} e.textContent = 'Keep drawings: ' + (keepDraw ? 'On' : 'Off'); },
   penMode: e => { penLine = !penLine; e.textContent = penLine ? '／ Line' : '✎ Free'; toast(penLine ? 'Line: pinch at start, move, let go at end' : 'Free drawing'); },
   undo: () => strokes.pop(), clearDraw: () => { strokes.length = 0; toast('Drawings cleared'); },
   exitMode: () => setMode('ui')
@@ -719,12 +801,20 @@ function inQuad(x, y, qd){
 }
 function panelAt(x, y){
   let best = null;
+  const eyes = vrMode ? [
+    {cam:stereo.cameraL, offset:0, cursor:x/2},
+    {cam:stereo.cameraR, offset:W/2, cursor:W/2+x/2}
+  ] : [{cam:camera,offset:0,cursor:x}];
+  if(vrMode) stereo.update(camera);
   for (const o of panels){
     const el = o.element; if (el.hidden) continue;
     const w = el.offsetWidth / 2 + 30, h = el.offsetHeight / 2 + 30; if (!w || !h) continue;
-    const qd = [[-w, h], [w, h], [w, -h], [-w, -h]].map(([a, b]) => scrOf(o.localToWorld(new THREE.Vector3(a, b, 0))));
-    if (qd.some(p => p[2] > 1 || !isFinite(p[0]))) continue;
-    if (inQuad(x, y, qd)){ const c = scrOf(o.position), d = Math.hypot(c[0] - x, c[1] - y); if (!best || d < best.d) best = {o, d}; }
+    for(const eye of eyes){
+      const project=v=>{const z=v.clone().project(eye.cam);return [eye.offset+(z.x+1)*.25*W,(1-z.y)*.5*H,z.z];};
+      const qd = [[-w, h], [w, h], [w, -h], [-w, -h]].map(([a, b]) => project(o.localToWorld(new THREE.Vector3(a, b, 0))));
+      if (qd.some(p => p[2] > 1 || !isFinite(p[0]))) continue;
+      if (inQuad(eye.cursor, y, qd)){ const c = project(o.position), d = Math.hypot(c[0] - eye.cursor, c[1] - y); if (!best || d < best.d) best = {o, d}; }
+    }
   }
   return best && best.o;
 }
@@ -792,8 +882,12 @@ let palmT = 0, palmPos = null, palmLock = false, fistT = 0;
 let dwellEl = null, dwellT = 0, dwellDone = null;
 const dwellNeed = () => hoverEl && hoverEl.classList.contains('key') ? .38 : hoverEl && hoverEl.classList.contains('app') ? .4 : .55;
 function pick(x, y){
-  const el = document.elementFromPoint(x, y), b = el ? el.closest('[data-act]') : null;
-  if (b && mode !== 'ui' && !b.closest('#hud')) return null;   // drawing/game: screens ignore your hand
+  let b = null;
+  if(vrMode){
+    const a=document.elementFromPoint(x/2,y), r=document.elementFromPoint(W/2+x/2,y);
+    b=(a&&a.closest('[data-act]'))||(r&&r.closest('[data-act]'));
+  } else { const el=document.elementFromPoint(x,y); b=el&&el.closest('[data-act]'); }
+  if (b && mode !== 'ui' && !b.closest('#hud')) return null;
   return b;
 }
 function setHover(el){ if (el === hoverEl) return; hoverEl && hoverEl.classList.remove('hover'); hoverEl = el; el && el.classList.add('hover'); }
@@ -827,7 +921,7 @@ function pinchEnd(){
   if (pend && !drag && pend.video && performance.now() - pend.t < 350) playTimer = setTimeout(() => acts.play(), 380);
   pend = null; stroke = null; endDrag();
 }
-/* left/right hands (labels checked on iPhone back camera).
+/* left/right hands (camera hand labels).
    handCfg.pointer = which hand drives the cursor; more roles can be assigned later. */
 let swapLR = false; const handCfg = {pointer: 'R'}; let sides = '';
 function drawHand(P, size){
@@ -934,7 +1028,7 @@ function handle(dt){
 
 /* ---------- remember layout (saved on this phone) ---------- */
 const LKEY = 'skv-layout-v1';
-let keepDraw = false; try { keepDraw = localStorage.getItem('skv-keepdraw') === '1'; } catch {}
+let keepDraw = false; try { keepDraw = localStorage.getItem('arv-keepdraw') === '1'; } catch {}
 const NAMED = {vid, info, clock, wx, web, kb, stocks, sp, ps};
 for (const o of panels) if (o !== vid) o.element.insertAdjacentHTML('beforeend', '<div class="pctl"><button data-act="pSmall" aria-label="Smaller">−</button><button data-act="pBig" aria-label="Bigger">+</button></div>');
 let homeYaw = 0;
@@ -1018,12 +1112,12 @@ function snapshot(){
   gl.render(glScene, camera); x.drawImage($('#gl'), 0, 0, W, H);
   x.drawImage(fxc, 0, 0, W, H); x.drawImage(hc, 0, 0, W, H);
   x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(W - 128, H - 40, 116, 28);
-  x.fillStyle = '#5ee0ff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('SK Vision', W - 70, H - 25);
+  x.fillStyle = '#5ee0ff'; x.font = '700 15px -apple-system,system-ui,sans-serif'; x.textAlign = 'center'; x.fillText('AR Vision', W - 70, H - 25);
   const url = c.toDataURL('image/jpeg', .9);
   $('#shotImg').src = url; $('#shot').hidden = false; hideRing(); toggleMenu(false);
   $('#shareB').onclick = async () => {
-    try { const blob = await (await fetch(url)).blob(), f = new File([blob], 'sk-vision.jpg', {type: 'image/jpeg'});
-      if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f], title: 'SK Vision'}); else toast('Long-press the picture to save it');
+    try { const blob = await (await fetch(url)).blob(), f = new File([blob], 'ar-vision.jpg', {type: 'image/jpeg'});
+      if (navigator.canShare && navigator.canShare({files: [f]})) await navigator.share({files: [f], title: 'AR Vision'}); else toast('Long-press the picture to save it');
     } catch {}
   };
 }
@@ -1038,7 +1132,14 @@ function loop(now){
   updGame(dt, tips); animObjects(dt, now / 1000);
   if (world === 'space') drawEnv();
   drawFx(dt);
-  gl.render(glScene, camera); if (!flatO) css.render(scene, camera);
+  if(vrMode){
+    stereo.update(camera);
+    gl.setScissorTest(true);
+    gl.setViewport(0,0,Math.floor(W/2),H); gl.setScissor(0,0,Math.floor(W/2),H); gl.render(glScene,stereo.cameraL);
+    gl.setViewport(Math.floor(W/2),0,W-Math.floor(W/2),H); gl.setScissor(Math.floor(W/2),0,W-Math.floor(W/2),H); gl.render(glScene,stereo.cameraR);
+    gl.setScissorTest(false); gl.setViewport(0,0,W,H);
+    if(!flatO){ syncVREyes(); vrCssL.render(vrSceneL,stereo.cameraL); vrCssR.render(vrSceneR,stereo.cameraR); }
+  } else { gl.render(glScene, camera); if (!flatO) css.render(scene, camera); }
   if (now - fpsT > 1000){
     fps = frames; frames = 0; fpsT = now;
     $('#dot').classList.toggle('ok', tips.length > 0);
@@ -1053,6 +1154,11 @@ addEventListener('pointermove', e => { if (touchTip) touchTip = [e.clientX, e.cl
 addEventListener('pointerup', () => { touchTip = null; });
 
 /* ---------- start ---------- */
+let selectedViewMode = 'normal';
+for (const b of document.querySelectorAll('.modechoice')) b.addEventListener('click',()=>{
+  selectedViewMode=b.dataset.mode;
+  document.querySelectorAll('.modechoice').forEach(x=>x.classList.toggle('active',x===b));
+});
 $('#go').addEventListener('click', async () => {
   const stEl = $('#st'), st = t => stEl.textContent = t;
   $('#go').disabled = true;
@@ -1066,65 +1172,23 @@ $('#go').addEventListener('click', async () => {
     const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}});
     cam.srcObject = s; await cam.play();
   } catch {
-    st('Camera blocked. Open this link in Safari and allow camera access.'); $('#go').disabled = false; return;
+    st('Camera blocked. Open this app in Chrome and allow camera access.'); $('#go').disabled = false; return;
   }
   st('Loading hand tracking (about 8 MB)…');
   try { await loadHands(st); } catch { toast('Hand tracking failed to load. Finger taps still work'); }
   $('#start').remove();
   loadYT('aqz-KE-bpKQ'); loadWeather(); setInterval(loadWeather, 15 * 60 * 1000);
-  layout(); requestAnimationFrame(loop);
+  layout(); setViewMode(selectedViewMode); requestAnimationFrame(loop);
   addEventListener('pagehide', saveLayout); document.addEventListener('visibilitychange', () => { if (document.hidden) saveLayout(); });
   setTimeout(() => { restoreLayout(); setInterval(saveLayout, 3000); }, 450);
   if (!motionOK) toast('Motion is off, so things will not stay put');
 });
 }
 </script>
-
 <script>
-(() => {
-  const btn = document.getElementById('skFullscreenBtn');
-  if (!btn) return;
-  const supported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
-  if (!supported) {
-    btn.textContent = 'Fullscreen unavailable';
-    btn.disabled = true;
-    btn.title = 'This browser does not support the Fullscreen API';
-    return;
-  }
-  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
-  const refresh = () => {
-    const active = isFull();
-    btn.textContent = active ? '⤢ Exit fullscreen' : '⛶ Fullscreen';
-    btn.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Enter fullscreen');
-  };
-  btn.addEventListener('click', async () => {
-    try {
-      if (isFull()) {
-        if (document.exitFullscreen) await document.exitFullscreen();
-        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-      } else {
-        const root = document.documentElement;
-        if (root.requestFullscreen) await root.requestFullscreen({navigationUI: 'hide'});
-        else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
-      }
-    } catch (e) {
-      btn.textContent = 'Use Chrome menu';
-      setTimeout(refresh, 1800);
-    }
-    refresh();
-  });
-  document.addEventListener('fullscreenchange', refresh);
-  document.addEventListener('webkitfullscreenchange', refresh);
-  refresh();
-})();
-
-// Register the service worker so Chrome can offer PWA installation.
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', {scope: './'}).catch(err => {
-      console.warn('SK Vision service worker registration failed:', err);
-    });
-  });
+// Register the lightweight PWA service worker. Camera and live 3D features still need internet.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 </script>
 </body>
