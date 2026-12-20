@@ -65,6 +65,8 @@ button.flash{transform:scale(.92);background:var(--acc);color:#001018}
 #chip{display:inline-flex;gap:10px;align-items:center;background:rgba(0,0,0,.5);border-radius:999px;padding:7px 14px;font-size:13px;color:#dfe6f5}
 #chip i{width:9px;height:9px;border-radius:50%;background:#ff5d6c;display:inline-block}
 #chip i.ok{background:#3dff9a}
+#kbQuickBtn{pointer-events:auto;position:absolute;left:14px;bottom:max(18px,env(safe-area-inset-bottom));background:var(--glass);min-height:60px;padding:0 18px;border:1px solid rgba(255,255,255,.18);border-radius:18px;color:var(--ink);font-weight:700;font-size:15px;z-index:20}
+body.vr-mode #kbQuickBtn{bottom:12px;left:8px;min-height:44px;padding:0 12px;font-size:13px}
 #menuBtn{pointer-events:auto;position:absolute;right:14px;bottom:max(18px,env(safe-area-inset-bottom));background:var(--glass);min-height:60px;padding:0 26px}
 #menu{pointer-events:auto;position:absolute;left:12px;right:12px;bottom:max(92px,calc(env(safe-area-inset-bottom) + 82px));background:var(--glass);border:1px solid rgba(255,255,255,.14);border-radius:26px;padding:16px;display:grid;gap:10px;max-width:520px;margin:auto;max-height:calc(100% - 150px);overflow:auto}
 #menu[hidden],.tbar[hidden],#ring[hidden],#shot[hidden]{display:none}
@@ -86,6 +88,7 @@ button.flash{transform:scale(.92);background:var(--acc);color:#001018}
 @keyframes blink{50%{opacity:0}}
 .krow{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
 .key{min-width:62px;min-height:62px;padding:0;font-size:24px;border-radius:14px}
+.kbp{max-width:min(94vw,760px)}.kbp .krow{gap:4px}.kbp .key{min-width:0;flex:1;min-height:clamp(38px,7vh,58px);font-size:clamp(15px,2.8vw,22px);padding:0 3px}.kbp .key.wide{min-width:0;flex:2.2;font-size:14px}.kbp .krow button:not(.key){min-height:42px;font-size:13px;padding:0 9px}.kbp .kout{min-height:48px;font-size:20px;padding:8px 12px}
 .key.wide{min-width:260px;font-size:18px}
 .kgo{background:var(--acc);color:#001018}
 .krow button:not(.key){min-height:56px}
@@ -124,7 +127,7 @@ body.vr-mode #vr-bg,body.vr-mode .vr-eye{display:block}
 body.vr-mode #vr-bg{display:grid}
 body.vr-mode #world{display:none}
 body.vr-mode #gl{z-index:3}
-body.vr-mode #hands{opacity:.15}
+body.vr-mode #hands{opacity:1}
 body.vr-mode #chip{display:none}
 body.vr-mode #menuBtn{bottom:12px;right:50%;transform:translateX(50%);min-height:44px;font-size:15px}
 body.vr-mode #shotBtn,body.vr-mode #sndBtn{display:none}
@@ -148,6 +151,7 @@ body.vr-mode #toast{top:8px}
 
 <div id="hud">
   <div id="chip"><i id="dot"></i><span id="chipT">Starting…</span></div>
+  <button id="kbQuickBtn" type="button" aria-label="Open virtual keyboard">⌨ Keyboard</button>
   <div class="tbar" id="drawBar" hidden>
     <button class="sw sel" data-act="col" data-c="#5ee0ff" style="background:#5ee0ff"></button>
     <button class="sw" data-act="col" data-c="#ff4f9a" style="background:#ff4f9a"></button>
@@ -814,6 +818,7 @@ function run(b){
   if (inRing) hideRing();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) run(b); });
+document.getElementById('kbQuickBtn').addEventListener('click', () => front(kb, -.12));
 
 /* ---------- grabbing screens and objects ---------- */
 function inQuad(x, y, qd){
@@ -949,20 +954,45 @@ function pinchEnd(){
 /* left/right hands (camera hand labels).
    handCfg.pointer = which hand drives the cursor; more roles can be assigned later. */
 let swapLR = false; const handCfg = {pointer: 'R'}; let sides = '';
+/* Smooth virtual-hand overlay: solid palm and tapered finger shapes.
+   The interaction cursor continues to use raw landmarks for minimum latency. */
 function drawHand(P, size){
-  hx.beginPath(); PALM.forEach((i, k) => k ? hx.lineTo(...P[i]) : hx.moveTo(...P[i])); hx.closePath();
-  hx.fillStyle = 'rgba(210,220,255,.18)'; hx.fill();
-  hx.lineCap = hx.lineJoin = 'round';
-  hx.strokeStyle = 'rgba(210,220,255,.3)'; hx.lineWidth = size * .2;
-  hx.beginPath(); for (const [a, b] of BONES){ hx.moveTo(...P[a]); hx.lineTo(...P[b]); } hx.stroke();
-  hx.strokeStyle = 'rgba(255,255,255,.85)'; hx.lineWidth = 1.6; hx.stroke();
-  hx.fillStyle = '#fff'; for (const p of P){ hx.beginPath(); hx.arc(p[0], p[1], 2.6, 0, 7); hx.fill(); }
-  if (P.side && P.side !== '?'){
-    const x = P[0][0], y = P[0][1] + 26;
-    hx.fillStyle = P.side === 'R' ? '#5ee0ff' : '#ff4f9a'; hx.beginPath(); hx.arc(x, y, 14, 0, 7); hx.fill();
-    hx.fillStyle = '#001018'; hx.font = '700 15px -apple-system,system-ui,sans-serif'; hx.textAlign = 'center'; hx.textBaseline = 'middle'; hx.fillText(P.side, x, y + 1);
+  const s = Math.max(22, size);
+  const skin = 'rgba(150,225,255,.88)';
+  const glow = 'rgba(70,205,255,.22)';
+  const chains = [[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
+  const widths = [0.19,0.145,0.155,0.145,0.125];
+  hx.save();
+  hx.lineCap = 'round'; hx.lineJoin = 'round';
+  // Soft outer glow, then a single clean digital-hand surface.
+  for (let j=0;j<chains.length;j++){
+    const ids=chains[j], w=s*widths[j];
+    hx.beginPath(); hx.moveTo(P[ids[0]][0],P[ids[0]][1]);
+    for(let k=1;k<ids.length;k++){
+      const p0=P[ids[k-1]], p1=P[ids[k]];
+      const mx=(p0[0]+p1[0])/2, my=(p0[1]+p1[1])/2;
+      hx.quadraticCurveTo(p0[0],p0[1],mx,my);
+    }
+    hx.lineTo(P[ids[ids.length-1]][0],P[ids[ids.length-1]][1]);
+    hx.strokeStyle=glow; hx.lineWidth=w*2.1; hx.stroke();
+    hx.strokeStyle=skin; hx.lineWidth=w; hx.stroke();
+    hx.strokeStyle='rgba(255,255,255,.38)'; hx.lineWidth=Math.max(1.2,w*.12); hx.stroke();
   }
+  // Palm silhouette follows the actual palm landmarks.
+  const palm=[0,1,5,9,13,17];
+  hx.beginPath(); hx.moveTo(P[palm[0]][0],P[palm[0]][1]);
+  for(let i=1;i<palm.length;i++){
+    const p=P[palm[i]], n=P[palm[(i+1)%palm.length]];
+    hx.quadraticCurveTo(p[0],p[1],(p[0]+n[0])/2,(p[1]+n[1])/2);
+  }
+  hx.closePath();
+  const g=hx.createLinearGradient(P[0][0],P[0][1],P[9][0],P[9][1]);
+  g.addColorStop(0,'rgba(190,242,255,.94)'); g.addColorStop(1,'rgba(70,175,230,.78)');
+  hx.fillStyle=g; hx.shadowColor='rgba(70,205,255,.48)'; hx.shadowBlur=s*.22; hx.fill();
+  hx.shadowBlur=0; hx.strokeStyle='rgba(255,255,255,.62)'; hx.lineWidth=1.4; hx.stroke();
+  hx.restore();
 }
+const smoothHandPoints = new Map();
 function handle(dt){
   hx.clearRect(0, 0, W, H);
   const hd = (res && (res.handednesses || res.handedness)) || [];
@@ -971,6 +1001,16 @@ function handle(dt){
     P.side = n ? (((n === 'Left') !== swapLR) ? 'L' : 'R') : '?'; return P;
   });
   hands.sort((a, b) => (b.side === handCfg.pointer) - (a.side === handCfg.pointer));
+  // Smooth only the rendered mesh. Gesture detection and pointer position stay raw.
+  const visualHands = hands.map((P, i) => {
+    const key = P.side + ':' + i, prev = smoothHandPoints.get(key);
+    const out = P.map((p, j) => {
+      if (!prev || !prev[j]) return p.slice();
+      const d = dist(p, prev[j]), alpha = d > 18 ? .88 : d > 7 ? .76 : .62;
+      return [prev[j][0] + (p[0]-prev[j][0])*alpha, prev[j][1] + (p[1]-prev[j][1])*alpha];
+    });
+    out.side = P.side; smoothHandPoints.set(key, out); return out;
+  });
   sides = hands.map(h => h.side).sort().join('+');
   if (!hands.length){
     if (pinching) pinchEnd(); cur.on = false; palmT = 0; palmLock = false; dwellT = 0; setHover(null); sides = '';
@@ -978,7 +1018,7 @@ function handle(dt){
     for (const o of panels) o.element.classList.remove('aim');
     return [];
   }
-  if (showSkel) hands.forEach(P => drawHand(P, dist(P[0], P[9])));
+  if (showSkel) visualHands.forEach(P => drawHand(P, dist(P[0], P[9])));
   const P = hands[0], size = dist(P[0], P[9]) || 1, pd = dist(P[4], P[8]) / size;
   const ext = (t, p) => dist(P[0], P[t]) > dist(P[0], P[p]) * 1.12;
   const pointing = ext(8, 6) && !ext(12, 10) && !ext(16, 14) && pd > .42;
