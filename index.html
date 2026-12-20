@@ -928,23 +928,29 @@ function focusToggle(o){
 }
 function pinchStart(size){
   pinching = true;
-  const t = hoverEl || pick(cur.x, cur.y);        // sticky: use what you were aiming at before fingers closed
-  if (t){ run(t); return; }
+  const t = hoverEl || pick(cur.x, cur.y); // remember a button, but don't activate it until release
   if (mode === 'draw'){
     const p = panelAt(cur.x, cur.y), loc = p && onPanel(p, cur.x, cur.y);
     stroke = loc ? {c: penColor, panel: p, pts: [loc]} : {c: penColor, pts: [penPoint(cur.x, cur.y, size)]};
     stroke.line = penLine; strokes.push(stroke); return;
   }
-  if (mode !== 'ui') return;
+  if (mode !== 'ui') { if (t) run(t); return; }
   const o = objAt(cur.x, cur.y);
   if (o){ startDrag('obj', o, cur.x, cur.y); return; }
   const p = panelAt(cur.x, cur.y), now = performance.now();
   if (p && lastPinch.o === p && now - lastPinch.t < 450){ clearTimeout(playTimer); lastPinch = {o: null, t: 0}; focusToggle(p); return; }
-  if (p){ pend = {o: p, x: cur.x, y: cur.y, t: now, video: p === vid}; lastPinch = {o: p, t: now}; }
+  if (p){
+    // Hold a pinch on a screen to grab it. A quick pinch-release still activates a button.
+    pend = {o: p, x: cur.x, y: cur.y, t: now, video: p === vid, action: t};
+    lastPinch = {o: p, t: now};
+  } else if (t) run(t);
 }
 function pinchEnd(){
   pinching = false;
-  if (pend && !drag && pend.video && performance.now() - pend.t < 350) playTimer = setTimeout(() => acts.play(), 380);
+  if (pend && !drag){
+    if (pend.action) run(pend.action);
+    else if (pend.video && performance.now() - pend.t < 350) playTimer = setTimeout(() => acts.play(), 380);
+  }
   pend = null; stroke = null; endDrag();
 }
 /* left/right hands (camera hand labels).
@@ -1027,7 +1033,7 @@ function handle(dt){
   // pinch (looser than v1 so it catches easier)
   if (!pinching && pd < .33) pinchStart(size);
   else if (pinching && pd > .5) pinchEnd();
-  if (pend && !drag && (dist([cur.x, cur.y], [pend.x, pend.y]) > 10 || performance.now() - pend.t > 180)) startDrag('panel', pend.o, pend.x, pend.y);
+  if (pend && !drag && (dist([cur.x, cur.y], [pend.x, pend.y]) > 8 || performance.now() - pend.t > 220)) startDrag('panel', pend.o, pend.x, pend.y);
   if (pinching && stroke){
     const np = stroke.panel ? onPanel(stroke.panel, cur.x, cur.y) : penPoint(cur.x, cur.y, size);
     if (np){
