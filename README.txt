@@ -1,16 +1,17 @@
-AR VISION — NORMAL + PHONE VR
+AR Vision – hand placement and gesture keyboard update
 
-Upload ALL files in this folder to the ROOT of your GitHub repository.
-Keep these files at the same level: index.html, manifest.json, sw.js,
-icon-192.png, icon-512.png.
+Changes in this build:
+- Removed the permanent on-screen Keyboard shortcut.
+- Keyboard remains available from the open-palm app ring and the main Menu.
+- Panels opened from the hand menu are placed along the current hand-pointer direction.
+- Pinch-and-move screen grabbing starts more readily and follows the hand with less pointer lag.
+- Updated the on-screen hand-control help text.
 
-The start screen lets you choose Normal mode or VR mode.
-The Fullscreen button is at the top-right. Tap it to ENTER fullscreen.
-There is no in-app Exit Fullscreen button; the control hides after fullscreen
-starts. Use the phone/browser system controls if you need to leave fullscreen.
+Install:
+1. Extract this ZIP.
+2. Replace the files in the root of your GitHub Pages repository with these files.
+3. Commit the changes and refresh the site in Chrome. If the old version remains, close the tab and reopen it after a hard refresh.
 
-VR mode is side-by-side stereo for a phone VR viewer with two lenses.
-A single phone camera gives a duplicated 2D passthrough background; virtual
-screens and 3D objects are rendered for stereo viewing.
-
-Open the HTTPS GitHub Pages site in Chrome and allow camera permission.
+Notes:
+- Browser pages that block iframe embedding may still need to be opened separately.
+- Actual hand tracking quality depends on camera view, lighting, and device performance.

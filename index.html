@@ -65,8 +65,6 @@ button.flash{transform:scale(.92);background:var(--acc);color:#001018}
 #chip{display:inline-flex;gap:10px;align-items:center;background:rgba(0,0,0,.5);border-radius:999px;padding:7px 14px;font-size:13px;color:#dfe6f5}
 #chip i{width:9px;height:9px;border-radius:50%;background:#ff5d6c;display:inline-block}
 #chip i.ok{background:#3dff9a}
-#kbQuickBtn{pointer-events:auto;position:absolute;left:14px;bottom:max(18px,env(safe-area-inset-bottom));background:var(--glass);min-height:60px;padding:0 18px;border:1px solid rgba(255,255,255,.18);border-radius:18px;color:var(--ink);font-weight:700;font-size:15px;z-index:20}
-body.vr-mode #kbQuickBtn{bottom:12px;left:8px;min-height:44px;padding:0 12px;font-size:13px}
 #menuBtn{pointer-events:auto;position:absolute;right:14px;bottom:max(18px,env(safe-area-inset-bottom));background:var(--glass);min-height:60px;padding:0 26px}
 #menu{pointer-events:auto;position:absolute;left:12px;right:12px;bottom:max(92px,calc(env(safe-area-inset-bottom) + 82px));background:var(--glass);border:1px solid rgba(255,255,255,.14);border-radius:26px;padding:16px;display:grid;gap:10px;max-width:520px;margin:auto;max-height:calc(100% - 150px);overflow:auto}
 #menu[hidden],.tbar[hidden],#ring[hidden],#shot[hidden]{display:none}
@@ -151,7 +149,6 @@ body.vr-mode #toast{top:8px}
 
 <div id="hud">
   <div id="chip"><i id="dot"></i><span id="chipT">Starting…</span></div>
-  <button id="kbQuickBtn" type="button" aria-label="Open virtual keyboard">⌨ Keyboard</button>
   <div class="tbar" id="drawBar" hidden>
     <button class="sw sel" data-act="col" data-c="#5ee0ff" style="background:#5ee0ff"></button>
     <button class="sw" data-act="col" data-c="#ff4f9a" style="background:#ff4f9a"></button>
@@ -167,7 +164,7 @@ body.vr-mode #toast{top:8px}
   <div id="ring" hidden></div>
   <div id="menu" hidden>
     <h3>Play</h3>
-    <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button></div>
+    <div class="row"><button data-act="draw">Air draw</button><button data-act="game">Pop game</button><button data-act="obj">Add 3D object</button><button data-act="stHere">Stocks</button><button data-act="kb">Keyboard</button></div>
     <h3>Display</h3>
     <div class="row"><button data-act="vrToggle" id="vrToggle">VR mode</button><button data-act="room" id="bRoom" class="sel">My room</button><button data-act="space" id="bSpace">Space</button></div>
     <h3>PS5 cast</h3>
@@ -352,9 +349,9 @@ const info = makePanel(`
   <h2>Hand controls</h2>
   <p><b>Point</b> your index finger at a button and hold still to click</p>
   <p><b>Pinch</b> thumb + index also clicks</p>
-  <p><b>Pinch + hold</b> on a screen to move it, on a 3D object to spin it</p>
+  <p><b>Pinch + move</b> on a screen to grab and place it anywhere in view</p>
   <p><b>Both hands pinching</b>, pull apart to resize</p>
-  <p><b>Open palm, hold still</b> for the menu</p>`, 400, 'info');
+  <p><b>Open palm, hold still</b> for the app menu. Chosen screens appear where your hand points.</p>`, 400, 'info');
 const web = makePanel(`
   <div class="wbar"><button data-act="wBack">Back</button><button data-act="wReload">Reload</button>
     <a class="btn wOpen" target="_blank" rel="noopener">Open in Chrome</a><button data-act="flat" data-p="web">👆 Touch</button><button data-act="wClose">Close</button></div>
@@ -460,7 +457,7 @@ function stockOverview(){
 }
 let kText = '';
 const kShow = () => { q(kb, '.ktext').textContent = kText; };
-function front(o, yOff = 0, yaw = 0){ o.element.hidden = false; toggleMenu(false); const d = fwd().applyAxisAngle(UP, yaw); d.y += yOff; place(o, d.normalize(), o.userData.dist); }
+function front(o, yOff = 0, yaw = 0){ o.element.hidden = false; toggleMenu(false); const d = (cur && cur.on ? rayDir(cur.x, cur.y) : fwd()).applyAxisAngle(UP, yaw); d.y += yOff; place(o, d.normalize(), o.userData.dist); }
 const webHist = [];
 function openWeb(u, push = true){
   if (!/^https?:\/\//i.test(u)) u = /\.[a-z]{2,}(\/|$)/i.test(u) && !/\s/.test(u) ? 'https://' + u : 'https://en.m.wikipedia.org/w/index.php?search=' + encodeURIComponent(u);
@@ -818,7 +815,6 @@ function run(b){
   if (inRing) hideRing();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) run(b); });
-document.getElementById('kbQuickBtn').addEventListener('click', () => front(kb, -.12));
 
 /* ---------- grabbing screens and objects ---------- */
 function inQuad(x, y, qd){
@@ -1026,12 +1022,12 @@ function handle(dt){
   // cursor: fingertip when pointing, between thumb and index otherwise
   const tx = pointing ? P[8][0] : (P[4][0] + P[8][0]) / 2, ty = pointing ? P[8][1] : (P[4][1] + P[8][1]) / 2;
   if (!cur.on){ cur.x = tx; cur.y = ty; cur.on = true; }
-  const k = pinching ? .4 : .55; cur.x += (tx - cur.x) * k; cur.y += (ty - cur.y) * k;
+  const k = pinching ? .82 : .58; cur.x += (tx - cur.x) * k; cur.y += (ty - cur.y) * k;
 
   // pinch (looser than v1 so it catches easier)
   if (!pinching && pd < .33) pinchStart(size);
   else if (pinching && pd > .5) pinchEnd();
-  if (pend && !drag && (dist([cur.x, cur.y], [pend.x, pend.y]) > 18 || performance.now() - pend.t > 250)) startDrag('panel', pend.o, pend.x, pend.y);
+  if (pend && !drag && (dist([cur.x, cur.y], [pend.x, pend.y]) > 10 || performance.now() - pend.t > 180)) startDrag('panel', pend.o, pend.x, pend.y);
   if (pinching && stroke){
     const np = stroke.panel ? onPanel(stroke.panel, cur.x, cur.y) : penPoint(cur.x, cur.y, size);
     if (np){
