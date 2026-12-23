@@ -225,7 +225,7 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 const cam = $('#cam'), env = $('#env'), hc = $('#hands'), fxc = $('#fx');
 const hx = hc.getContext('2d'), ex = env.getContext('2d'), fx = fxc.getContext('2d');
 let W = innerWidth, H = innerHeight;
-const DPR = Math.min(devicePixelRatio || 1, 2);
+const DPR = Math.min(devicePixelRatio || 1, 1.5);
 const UP = new THREE.Vector3(0, 1, 0);
 
 /* ---------- renderers: CSS3D for screens, WebGL for 3D objects ---------- */
@@ -267,7 +267,7 @@ function syncVREyes(){
   }}
 }
 function setViewMode(mode){
-  vrMode = mode === 'vr'; camera.aspect = (vrMode ? W / 2 : W) / H; camera.updateProjectionMatrix(); document.body.classList.toggle('vr-mode',vrMode); const vt=$('#vrToggle'); if(vt) vt.textContent=vrMode?'Switch to Normal':'Switch to VR';
+  vrMode = mode === 'vr'; camera.aspect = W / H; camera.updateProjectionMatrix(); document.body.classList.toggle('vr-mode',vrMode); const vt=$('#vrToggle'); if(vt) vt.textContent=vrMode?'Switch to Normal':'Switch to VR';
   if(vrMode){ buildVREyes(); if(cam.srcObject){vrCamL.srcObject=cam.srcObject;vrCamR.srcObject=cam.srcObject;vrCamL.play().catch(()=>{});vrCamR.play().catch(()=>{});} syncVREyes(); toast('VR mode: place phone in a two-lens viewer. Pinch and hold screens to move them.'); }
   else { vrCamL.pause();vrCamR.pause();vrCamL.srcObject=null;vrCamR.srcObject=null; toast('Normal mode'); }
 }
@@ -277,7 +277,7 @@ glScene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(800, 1600, 900); glScene.add(sun);
 function resize(){
   W = innerWidth; H = innerHeight;
-  camera.aspect = (vrMode ? W / 2 : W) / H; camera.updateProjectionMatrix();
+  camera.aspect = W / H; camera.updateProjectionMatrix();
   css.setSize(W, H); gl.setSize(W, H, false);
   for (const c of [hc, env, fxc]){ c.width = W * DPR; c.height = H * DPR; }
   for (const x of [hx, ex, fx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
